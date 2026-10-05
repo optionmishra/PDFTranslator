@@ -154,10 +154,7 @@ class Translator:
             )
             obj = _extract_json_object(raw)
             if obj:
-                current = [
-                    str(obj[str(i)]) if isinstance(obj.get(str(i)), (str, int, float)) else None
-                    for i in range(np_)
-                ]
+                current = [_line_value(obj, str(i)) for i in range(np_)]
                 # Keep the most complete response across attempts.
                 if sum(x is not None for x in current) > sum(x is not None for x in best):
                     best = current
@@ -247,13 +244,29 @@ class Translator:
 
 
 # Bump to invalidate cached page translations when translation logic changes.
-_CACHE_VERSION = 3
+_CACHE_VERSION = 4
 
 # Dummy line appended to each batch so the model never treats the real last
 # line as the end-of-response — it consistently drops the final key otherwise.
 # A UUID-like token: clearly not prose, so the model won't absorb it into
 # adjacent line translations the way a punctuation character (¶) would be.
 _SENTINEL = "__batch_end_a3f2d8e1__"
+
+
+def _line_value(obj: dict, key: str) -> str | None:
+    """The model's translation for one key, or None when it is not usable.
+
+    A small model can copy the sentinel straight out of the prompt and hand it
+    back as a translation, which stamps the token onto the rendered page and
+    into the cache, where the repair pass will never see it again. Reporting it
+    as missing routes the line through the per-line fallback, which is never
+    shown the sentinel.
+    """
+    value = obj.get(key)
+    if not isinstance(value, (str, int, float)):
+        return None
+    text = str(value)
+    return None if _SENTINEL in text else text
 
 
 def _looks_untranslated(source: str, translated: str) -> bool:

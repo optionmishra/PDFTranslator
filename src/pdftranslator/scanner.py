@@ -26,6 +26,7 @@ _SCANNED_CHAR_THRESHOLD = 50
 _MARGIN = 50.0  # points; page-number detection band at top/bottom
 _PAGE_NUM_MAX_LEN = 4
 _BASELINE_TOL = 4.0  # points; fragments within this share one visual line
+_EDGE_TOL = 6.0  # points; two lines count as sharing an edge within this
 
 
 class DocumentScanner:
@@ -62,7 +63,7 @@ class DocumentScanner:
 
         text_left, text_right = self._text_column(lines, width)
         for line in lines:
-            line.align = self._alignment(line, text_left, text_right)
+            line.align = self._alignment(line, text_left, text_right, lines)
 
         return PageContent(
             page_index=page_index,
@@ -234,7 +235,25 @@ class DocumentScanner:
         return left, right
 
     @staticmethod
-    def _alignment(line: Line, text_left: float, text_right: float) -> str:
+    def _neighbours(line: Line, lines: list[Line]) -> list[Line]:
+        """Lines sharing this one's visual group — within a few line heights of
+        its baseline. Evidence about alignment has to come from neighbours; a
+        footer that happens to end at the same page margin says nothing about
+        how a bullet list above it is aligned.
+        """
+        window = 3.0 * max(line.size, 1.0)
+        return [
+            n for n in lines
+            if abs(n.baseline_y - line.baseline_y) <= window
+        ]
+
+    @staticmethod
+    def _alignment(
+        line: Line,
+        text_left: float,
+        text_right: float,
+        lines: list[Line],
+    ) -> str:
         col_width = max(1.0, text_right - text_left)
         tol = max(4.0, col_width * 0.04)
         left_gap = line.left_x - text_left
@@ -253,6 +272,19 @@ class DocumentScanner:
         ):
             return "center"
         if right_gap <= tol and left_gap > col_width * 0.30:
+            # A line in the right-hand column of a two-column box always has a
+            # large left gap, so one that merely ends near the page margin looks
+            # right-aligned. Among its neighbours, a shared left edge with no
+            # shared right edge means the block is ragged-right: left-aligned.
+            near = DocumentScanner._neighbours(line, lines)
+            shares_left = sum(
+                1 for n in near if abs(n.left_x - line.left_x) <= _EDGE_TOL
+            ) > 1
+            shares_right = sum(
+                1 for n in near if abs(n.right_x - line.right_x) <= _EDGE_TOL
+            ) > 1
+            if shares_left and not shares_right:
+                return "left"
             return "right"
         return "left"
 

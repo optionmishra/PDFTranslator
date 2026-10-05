@@ -52,10 +52,28 @@ This means **everything not explicitly translated is preserved for free** — no
 
 ## Install
 
-Requires Python 3.14+. A `uv`-managed `.venv` is already present in the repo.
+On a fresh VPS, clone and run the installer. It puts `pdf-translate` on the
+system `PATH`, so any process can call it — a bun service included.
 
 ```bash
-uv pip install -e .
+git clone <repo-url> && cd PDFTranslator
+./install.sh
+```
+
+Run it as your normal user, not as root; only the package-manager and `PATH`
+steps sudo. It installs a Noto face with Devanagari coverage (Hindi and other
+Indic scripts need one), fetches CPython 3.14 via [uv](https://docs.astral.sh/uv/),
+syncs the locked dependency set, and writes `pdf-translate.env` with the font
+path it found. Re-running is safe.
+
+To call it from bun, point the env file at your service and give the cache an
+absolute directory so reruns hit it:
+
+```ts
+const proc = Bun.spawn(["pdf-translate", "-i", in, "-o", out, "-t", "Hindi",
+                        "--cache-dir", "/var/cache/pdf-translate"], {
+  env: { ...process.env, NOTO_FONT_PATH: "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf" },
+});
 ```
 
 An API key is only required for cloud providers. Local providers (Ollama, LM Studio) need no key at all. See [Providers](#providers) for setup per provider.
@@ -206,6 +224,34 @@ Options:
 | API key | *(provider env var)* | Provider env var (e.g. `OPENROUTER_API_KEY`) or `--api-key` to override |
 | API base URL | *(provider default)* | `--api-base` (local providers only) |
 | Cache directory | `.translation_cache/` | `--cache-dir` |
+| Fallback fonts | *(none)* | `NOTO_FONT_PATH` — `os.pathsep`-separated font files used for glyphs the bundled faces lack |
+
+### Non-Latin scripts
+
+The bundled Noto Sans/Serif cover Latin, Cyrillic and Greek. Characters outside
+that range fall through to the faces named in `NOTO_FONT_PATH`, so a line mixing
+Latin and another script is drawn with both:
+
+```bash
+export NOTO_FONT_PATH=/usr/share/fonts/noto/NotoSansDevanagari-Regular.ttf
+pdf-translate -i book.pdf -o book-hi.pdf -t Hindi
+```
+
+Text in a script no listed font covers is still drawn with the primary face, i.e.
+as blank boxes. Install the matching Noto family and add it to the variable.
+
+Fallback faces are drawn through MuPDF's Story engine rather than
+`insert_text`. That matters for any script needing OpenType shaping: Devanagari
+`क्षेत्र` is six codepoints but three glyphs once `क्ष` is fused, and
+`insert_text` never runs `GSUB`, so it draws three full-size consonants with
+viramas between them. Only the Story engine reaches HarfBuzz.
+
+The trade-off is the text layer. MuPDF 1.28.2 emits a broken `ToUnicode` CMap
+for ligated runs, so **text in a shaped script is no longer selectable or
+searchable** — copying Hindi out of the output gives nonsense. Latin runs keep
+using `insert_text` and stay searchable. If you need a searchable Hindi PDF
+more than correctly joined conjuncts, leave `NOTO_FONT_PATH` unset and accept
+unshaped glyphs.
 
 ### Choosing a model
 

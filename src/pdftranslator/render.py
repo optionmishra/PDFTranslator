@@ -21,6 +21,7 @@ its original position, so the page layout is preserved rather than re-typeset.
 from __future__ import annotations
 
 import logging
+from html import escape as _escape
 
 import fitz
 
@@ -34,6 +35,14 @@ _MASK_PAD_X = 1.5  # points; cover OCR boxes that sit just inside the inked glyp
 _MASK_PAD_Y = 1.5
 _CONTRAST_MIN = 0.40  # min luminance gap to keep the original text colour
 _SAMPLE_ZOOM = 2.0  # render scale for background sampling
+
+# Baseline calibration for the shaping path, measured on MuPDF 1.28.2 across
+# 8-30pt: with `line-height: 1` and zero margins the first baseline sits
+# `_SHAPE_ASCENT_SLOPE * fontsize + _SHAPE_BASELINE_PAD` below the box top, and
+# CSS px map 1:1 to points. _SHAPE_DESCENT_SLACK only sizes the box, so it can err.
+_SHAPE_ASCENT_SLOPE = 0.8
+_SHAPE_BASELINE_PAD = 1.0
+_SHAPE_DESCENT_SLACK = 0.3
 
 
 class PdfRenderer:
@@ -161,16 +170,52 @@ class PdfRenderer:
         )
 
     def _draw(self, page: fitz.Page, op: "_LineOp") -> None:
+        x, y = op.point
+        for run, name, width in self._fonts.runs(op.text, op.fontsize, op.serif):
+            if self._fonts.needs_shaping(name):
+                self._draw_shaped(page, run, name, op, x)
+            else:
+                try:
+                    page.insert_text(
+                        fitz.Point(x, y),
+                        run,
+                        fontname=name,
+                        fontsize=op.fontsize,
+                        color=op.color,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug("insert_text failed (%s)", exc)
+            x += width
+
+    def _draw_shaped(
+        self, page: fitz.Page, run: str, name: str, op: "_LineOp", x: float
+    ) -> None:
+        """Draw one run through MuPDF's Story engine, the only path that shapes.
+
+        The box runs to the right page edge so the run cannot wrap; the advance
+        to the next run comes from the unshaped measurement, which over-estimates
+        shaped Devanagari by roughly the conjunct density, leaving a gap rather
+        than an overlap.
+        """
+        top = op.point.y - (_SHAPE_ASCENT_SLOPE * op.fontsize + _SHAPE_BASELINE_PAD)
+        height = (
+            (_SHAPE_ASCENT_SLOPE + _SHAPE_DESCENT_SLACK) * op.fontsize
+            + _SHAPE_BASELINE_PAD
+            + 2.0
+        )
+        html = (
+            f'<div style="font-size:{op.fontsize}px;color:{_css_color(op.color)}">'
+            f"{_escape(run)}</div>"
+        )
         try:
-            page.insert_text(
-                op.point,
-                op.text,
-                fontname=self._fonts.name_for(op.serif),
-                fontsize=op.fontsize,
-                color=op.color,
+            page.insert_htmlbox(
+                fitz.Rect(x, top, page.rect.width - 1.0, top + height),
+                html,
+                css=self._fonts.shape_css(name),
+                archive=self._fonts.archive,
             )
         except Exception as exc:  # noqa: BLE001
-            logger.debug("insert_text failed (%s)", exc)
+            logger.debug("insert_htmlbox failed (%s)", exc)
 
     # ------------------------------------------------------------------ colour
     @staticmethod
@@ -242,6 +287,10 @@ def _raw_rgb(color_int: int) -> tuple[float, float, float]:
     g = ((color_int >> 8) & 255) / 255.0
     r = ((color_int >> 16) & 255) / 255.0
     return (r, g, b)
+
+
+def _css_color(rgb: tuple[float, float, float]) -> str:
+    return "rgb(%d,%d,%d)" % tuple(round(c * 255) for c in rgb)
 
 
 def _luminance(rgb: tuple[float, float, float]) -> float:
