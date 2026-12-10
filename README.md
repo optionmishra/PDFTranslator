@@ -103,7 +103,7 @@ pdf-translate -i "book.pdf" -o "book-en.pdf" -t German --ignore-cache
 
 The translator uses [LiteLLM](https://docs.litellm.ai/docs/providers) under the hood, which means it works with any provider LiteLLM supports. Set the appropriate environment variable for your provider and pass the matching `--model` string. No `--api-key` flag needed — LiteLLM reads the provider's own env var automatically.
 
-### OpenRouter *(default — routes to any model)*
+### OpenRouter _(default — routes to any model)_
 
 ```bash
 export OPENROUTER_API_KEY="sk-or-v1-..."
@@ -167,7 +167,7 @@ export TOGETHER_API_KEY="..."
 pdf-translate -i book.pdf -o out.pdf -m together_ai/meta-llama/Llama-3-70b-chat-hf
 ```
 
-### Ollama *(local, no key required)*
+### Ollama _(local, no key required)_
 
 ```bash
 # Start Ollama with your chosen model first:
@@ -179,7 +179,7 @@ pdf-translate -i book.pdf -o out.pdf -m ollama/mistral
 
 LiteLLM connects to Ollama at `http://localhost:11434` by default. Override with `--api-base` if your Ollama runs elsewhere.
 
-### LM Studio *(local, no key required)*
+### LM Studio _(local, no key required)_
 
 ```bash
 # Start LM Studio's local server first (default port 1234).
@@ -216,15 +216,15 @@ Options:
 
 ## Configuration
 
-| Setting | Default | How to set |
-|---------|---------|------------|
-| Model | `openrouter/google/gemini-2.5-flash-lite` | `--model` |
-| Target language | `English` | `--target` |
-| Output mode | `side-by-side` | `--mode` |
-| API key | *(provider env var)* | Provider env var (e.g. `OPENROUTER_API_KEY`) or `--api-key` to override |
-| API base URL | *(provider default)* | `--api-base` (local providers only) |
-| Cache directory | `.translation_cache/` | `--cache-dir` |
-| Fallback fonts | *(none)* | `NOTO_FONT_PATH` — `os.pathsep`-separated font files used for glyphs the bundled faces lack |
+| Setting         | Default                                   | How to set                                                                                  |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Model           | `openrouter/google/gemini-2.5-flash-lite` | `--model`                                                                                   |
+| Target language | `English`                                 | `--target`                                                                                  |
+| Output mode     | `side-by-side`                            | `--mode`                                                                                    |
+| API key         | _(provider env var)_                      | Provider env var (e.g. `OPENROUTER_API_KEY`) or `--api-key` to override                     |
+| API base URL    | _(provider default)_                      | `--api-base` (local providers only)                                                         |
+| Cache directory | `.translation_cache/`                     | `--cache-dir`                                                                               |
+| Fallback fonts  | _(none)_                                  | `NOTO_FONT_PATH` — `os.pathsep`-separated font files used for glyphs the bundled faces lack |
 
 ### Non-Latin scripts
 
@@ -257,12 +257,12 @@ unshaped glyphs.
 
 For most books, a fast, cheap model is indistinguishable from a premium one. Rough guidance:
 
-| Use case | Suggested model |
-|----------|----------------|
-| General books, fast & cheap | `openrouter/google/gemini-2.5-flash-lite` |
+| Use case                           | Suggested model                                  |
+| ---------------------------------- | ------------------------------------------------ |
+| General books, fast & cheap        | `openrouter/google/gemini-2.5-flash-lite`        |
 | Technical / specialised vocabulary | `openai/gpt-4o` or `anthropic/claude-sonnet-4-6` |
-| Fully offline / private | `ollama/llama3` or `ollama/mistral` |
-| Free tier / no sign-up | `ollama/llama3` |
+| Fully offline / private            | `ollama/llama3` or `ollama/mistral`              |
+| Free tier / no sign-up             | `ollama/llama3`                                  |
 
 ---
 
@@ -271,6 +271,7 @@ For most books, a fast, cheap model is indistinguishable from a premium one. Rou
 ### `side-by-side` (default)
 
 The output page is twice the original width. The left half shows the original page; the right half shows the translated overlay. Useful for:
+
 - Language learning (compare original and translation side by side)
 - Reviewing translation accuracy
 - Documents where you want to keep the source for reference
@@ -278,6 +279,7 @@ The output page is twice the original width. The left half shows the original pa
 ### `substitute`
 
 The output page is the same size as the original. The translation is drawn directly over the source text. Useful for:
+
 - Reading a book in the target language
 - Sharing a translated document without the original
 
@@ -323,23 +325,23 @@ fitz.Page
 
 ### Rendering
 
-| Issue | Status |
-|-------|--------|
-| Translated lines are ragged-right (not re-justified) | Planned: word-spacing fill to match original column width |
-| Long translations shrink font size to fit | By design (no overflow/collision); cosmetic only |
-| Background mask is flat colour | Works well on solid pages; visible over photos/gradients |
-| Multi-column layouts and tables | Single text-column assumed; columns may merge |
-| Bold / italic not reproduced | Only Noto Regular bundled; per-span weight/style is planned |
-| Scanned pages without a text layer | Copied as-is (no OCR) |
-| Non-Latin targets (CJK, Arabic, etc.) | Needs matching Noto font variants |
+| Issue                                                | Status                                                      |
+| ---------------------------------------------------- | ----------------------------------------------------------- |
+| Translated lines are ragged-right (not re-justified) | Planned: word-spacing fill to match original column width   |
+| Long translations shrink font size to fit            | By design (no overflow/collision); cosmetic only            |
+| Background mask is flat colour                       | Works well on solid pages; visible over photos/gradients    |
+| Multi-column layouts and tables                      | Single text-column assumed; columns may merge               |
+| Bold / italic not reproduced                         | Only Noto Regular bundled; per-span weight/style is planned |
+| Scanned pages without a text layer                   | Copied as-is (no OCR)                                       |
+| Non-Latin targets (CJK, Arabic, etc.)                | Needs matching Noto font variants                           |
 
 ### Translation quality
 
-| Issue | Status |
-|-------|--------|
-| Running headers translate inconsistently across pages | Planned: detect recurring lines, translate once |
-| Mixed-script residue (proper names, discussed foreign words) | Conservative by design to avoid damaging correct cases |
-| Stylised logos OCR as noise | Graphics-only elements; a logo-freeze heuristic is planned |
+| Issue                                                        | Status                                                     |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| Running headers translate inconsistently across pages        | Planned: detect recurring lines, translate once            |
+| Mixed-script residue (proper names, discussed foreign words) | Conservative by design to avoid damaging correct cases     |
+| Stylised logos OCR as noise                                  | Graphics-only elements; a logo-freeze heuristic is planned |
 
 ---
 

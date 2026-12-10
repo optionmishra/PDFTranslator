@@ -8,3 +8,6 @@ out*.pdf
 
 # written by install.sh, holds this machine's absolute font paths
 pdf-translate.env
+
+# IDE
+.idea/
